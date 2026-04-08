@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Taskbar Buddies</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 120px;
+    background: transparent;
+    overflow: visible;
+    cursor: default;
+    user-select: none;
+  }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 120px;
+    overflow: visible;
+  }
+
+  /* ── BUDDY CONTAINER ── */
+  .buddy {
+    position: absolute;
+    bottom: 0;
+    width: 48px;
+    height: 64px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .buddy-label {
+    font-family: 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: bold;
+    color: rgba(255,255,255,0.85);
+    text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+    margin-bottom: 2px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+
+  .buddy:hover .buddy-label { color: #fff; }
+
+  /* ── PIXEL CHARACTER (drawn via CSS box-shadows) ── */
+  .pixel-char {
+    image-rendering: pixelated;
+    position: relative;
+  }
+
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* ── TOOLTIP ── */
+  .tooltip {
+    position: absolute;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,10,10,0.92);
+    border: 1px solid rgba(255,255,255,0.15);
+    color: #fff;
+    font-family: 'Courier New', monospace;
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.6);
+  }
+
+  .buddy:hover .tooltip { opacity: 1; }
+
+  /* ── CLICK RIPPLE ── */
+  .ripple {
+    position: absolute;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: rippleOut 0.4s ease-out forwards;
+  }
+  @keyframes rippleOut {
+    0%   { transform: scale(1); opacity: 0.8; }
+    100% { transform: scale(5); opacity: 0; }
+  }
+
+  /* ── SPEECH BUBBLE ── */
+  .speech {
+    position: absolute;
+    bottom: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    color: #111;
+    font-family: 'Courier New', monospace;
+    font-size: 10px;
+    padding: 4px 7px;
+    border-radius: 6px;
+    border: 2px solid #222;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    box-shadow: 2px 2px 0 #222;
+    z-index: 100;
+  }
+  .speech::after {
+    content: '';
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 4px solid transparent;
+    border-top-color: #222;
+  }
+  .speech.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <!-- Characters injected by JS -->
+</div>
+
+<script>
+const { ipcRenderer } = require('electron');
+
+// ─────────────────────────────────────────────
+//  PIXEL ART DEFINITIONS  (16×16 grid, scale 3)
+// ─────────────────────────────────────────────
+// Each frame is a 16×16 array of color strings ('' = transparent)
+
+const SCALE = 3;
+const W = 16, H = 16;
+
+// Palette
+const _ = '';                        // transparent
+const K = '#111111';                 // black outline
+
+// ── CLAUDE character palette (warm amber/orange)
+const CA = '#E8834A'; // body main
+const CB = '#F5A96B'; // highlight
+const CC = '#C45A20'; // shadow
+const CD = '#FDEBD0'; // face/cream
+const CE = '#8B3A0F'; // dark detail
+const CF = '#FFD700'; // antenna tip gold
+
+// ── CHATGPT character palette (cool mint/teal)
+const GA = '#1AAE9F'; // body main
+const GB = '#3DD6C8'; // highlight
+const GC = '#0D7A6E'; // shadow
+const GD = '#E8F8F7'; // face
+const GE = '#064E46'; // dark detail
+const GF = '#A8FF78'; // antenna tip green
+
+// Walk cycle: 4 frames
+function makeClaudeFrames() {
+  // Frame template — legs change per frame
+  const base = (legL, legR, armL, armR) => [
+    [_,_,_,_,_,_,CF,_,_,_,_,_,_,_,_,_],  // antenna tip
+    [_,_,_,_,_,_,K,_,_,_,_,_,_,_,_,_],   // antenna
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],   // head top
+    [_,_,_,K,CA,CA,CA,CA,CA,K,_,_,_,_,_,_],
+    [_,_,_,K,CB,CD,CD,CD,CA,K,_,_,_,_,_,_], // face
+    [_,_,_,K,CA,K,CD,K,CA,K,_,_,_,_,_,_],  // eyes
+    [_,_,_,K,CA,CD,CD,CD,CA,K,_,_,_,_,_,_],
+    [_,_,_,K,CA,CD,K,CD,CA,K,_,_,_,_,_,_], // mouth
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],   // head bottom
+    [_,_,armL,K,CA,CA,CA,CA,K,armR,_,_,_,_,_,_], // body top + arms
+    [_,_,K,K,CB,CA,CA,CB,K,K,_,_,_,_,_,_],
+    [_,_,K,K,CA,CA,CA,CA,K,K,_,_,_,_,_,_], // body
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],   // body bottom
+    [_,_,_,legL,K,_,_,K,legR,_,_,_,_,_,_,_], // legs
+    [_,_,_,K,CC,_,_,CC,K,_,_,_,_,_,_,_],
+    [_,_,K,K,_,_,_,_,K,K,_,_,_,_,_,_],   // feet
+  ];
+
+  return [
+    base(CA, CA, CA, CA),           // stand
+    base(CA, CC, CB, CA),           // step1
+    base(CC, CA, CA, CB),           // step2
+    base(CA, CB, CA, CA),           // step3
+  ];
+}
+
+function makeChatGPTFrames() {
+  const base = (legL, legR, armL, armR) => [
+    [_,_,_,_,_,_,GF,_,_,_,_,_,_,_,_,_],
+    [_,_,_,_,_,_,K,_,_,_,_,_,_,_,_,_],
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],
+    [_,_,_,K,GA,GA,GA,GA,GA,K,_,_,_,_,_,_],
+    [_,_,_,K,GB,GD,GD,GD,GA,K,_,_,_,_,_,_],
+    [_,_,_,K,GA,K,GD,K,GA,K,_,_,_,_,_,_],
+    [_,_,_,K,GA,GD,GD,GD,GA,K,_,_,_,_,_,_],
+    [_,_,_,K,GA,GD,K,GD,GA,K,_,_,_,_,_,_],
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],
+    [_,_,armL,K,GA,GA,GA,GA,K,armR,_,_,_,_,_,_],
+    [_,_,K,K,GB,GA,GA,GB,K,K,_,_,_,_,_,_],
+    [_,_,K,K,GA,GA,GA,GA,K,K,_,_,_,_,_,_],
+    [_,_,_,_,K,K,K,K,K,_,_,_,_,_,_,_],
+    [_,_,_,legL,K,_,_,K,legR,_,_,_,_,_,_,_],
+    [_,_,_,K,GC,_,_,GC,K,_,_,_,_,_,_,_],
+    [_,_,K,K,_,_,_,_,K,K,_,_,_,_,_,_],
+  ];
+
+  return [
+    base(GA, GA, GA, GA),
+    base(GA, GC, GB, GA),
+    base(GC, GA, GA, GB),
+    base(GA, GB, GA, GA),
+  ];
+}
+
+// ─────────────────────────────────────────────
+//  CANVAS RENDERER
+// ─────────────────────────────────────────────
+function renderFrame(canvas, frame) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let row = 0; row < H; row++) {
+    for (let col = 0; col < W; col++) {
+      const color = frame[row][col];
+      if (color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(col * SCALE, row * SCALE, SCALE, SCALE);
+      }
+    }
+  }
+}
+
+// ─────────────────────────────────────────────
+//  BUDDY CLASS
+// ─────────────────────────────────────────────
+class Buddy {
+  constructor({ id, name, appKey, frames, color, startX, direction, messages }) {
+    this.id = id;
+    this.name = name;
+    this.appKey = appKey;
+    this.frames = frames;
+    this.color = color;
+    this.x = startX;
+    this.direction = direction; // 1 = right, -1 = left
+    this.frameIndex = 0;
+    this.frameTimer = 0;
+    this.FRAME_SPEED = 320; // ms per frame
+    this.WALK_SPEED = 0.2;  // px per ms
+    this.messages = messages;
+    this.isHovered = false;
+    this.paused = false;
+    this.speechTimeout = null;
+
+    this._build();
+    this._startLoop();
+  }
+
+  _build() {
+    const stage = document.getElementById('stage');
+
+    this.el = document.createElement('div');
+    this.el.className = 'buddy';
+    this.el.style.left = this.x + 'px';
+
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = W * SCALE;
+    this.canvas.height = H * SCALE;
+    this.canvas.style.imageRendering = 'pixelated';
+
+    this.label = document.createElement('div');
+    this.label.className = 'buddy-label';
+    this.label.textContent = this.name;
+    this.label.style.color = this.color;
+
+    this.tooltip = document.createElement('div');
+    this.tooltip.className = 'tooltip';
+    this.tooltip.textContent = `Open ${this.name}`;
+
+    this.speech = document.createElement('div');
+    this.speech.className = 'speech';
+
+    this.el.appendChild(this.speech);
+    this.el.appendChild(this.tooltip);
+    this.el.appendChild(this.canvas);
+    this.el.appendChild(this.label);
+
+    stage.appendChild(this.el);
+
+    // ── Events
+    this.el.addEventListener('mouseenter', () => {
+      ipcRenderer.send('set-ignore-mouse-events', false);
+      this.isHovered = true;
+      this.paused = true;
+      this.el.style.transform = 'scale(1.15)';
+      this.el.style.transition = 'transform 0.15s';
+      // Show idle (stand) frame
+      renderFrame(this.canvas, this.frames[0]);
+    });
+    this.el.addEventListener('mouseleave', () => {
+      ipcRenderer.send('set-ignore-mouse-events', true, { forward: true });
+      this.isHovered = false;
+      this.paused = false;
+      this.el.style.transform = 'scale(1)';
+    });
+    this.el.addEventListener('click', (e) => {
+      this._onClick(e);
+    });
+
+    // Render first frame
+    renderFrame(this.canvas, this.frames[0]);
+  }
+
+  _onClick(e) {
+    // Ripple effect
+    const ripple = document.createElement('div');
+    ripple.className = 'ripple';
+    ripple.style.background = this.color;
+    ripple.style.left = (e.offsetX - 4) + 'px';
+    ripple.style.bottom = (this.el.offsetHeight - e.offsetY - 4) + 'px';
+    this.el.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 500);
+
+    // Speech bubble
+    const msg = this.messages[Math.floor(Math.random() * this.messages.length)];
+    this.speech.textContent = msg;
+    this.speech.classList.add('show');
+    clearTimeout(this.speechTimeout);
+    this.speechTimeout = setTimeout(() => {
+      this.speech.classList.remove('show');
+    }, 2000);
+
+    // Open app window
+    ipcRenderer.send('open-app-window', this.appKey);
+
+    // Send character position for window placement
+    const rect = this.el.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    ipcRenderer.send('position-app-window', centerX);
+  }
+
+  _startLoop() {
+    let last = performance.now();
+
+    const loop = (now) => {
+      const dt = now - last;
+      last = now;
+
+      if (!this.paused) {
+        // Advance walk frame
+        this.frameTimer += dt;
+        if (this.frameTimer >= this.FRAME_SPEED) {
+          this.frameTimer = 0;
+          this.frameIndex = (this.frameIndex + 1) % this.frames.length;
+          renderFrame(this.canvas, this.frames[this.frameIndex]);
+        }
+
+        // Move
+        this.x += this.direction * this.WALK_SPEED * dt;
+
+        const stageW = window.innerWidth;
+        const buddyW = W * SCALE;
+
+        if (this.x > stageW + buddyW) this.x = -buddyW;
+        if (this.x < -buddyW) this.x = stageW + buddyW;
+
+        // Bounce at edges with some padding
+        if (this.x >= stageW - buddyW - 20 && this.direction === 1) {
+          this.direction = -1;
+          this._flipCanvas();
+        } else if (this.x <= 20 && this.direction === -1) {
+          this.direction = 1;
+          this._flipCanvas();
+        }
+
+        this.el.style.left = this.x + 'px';
+      }
+
+      requestAnimationFrame(loop);
+    };
+
+    requestAnimationFrame(loop);
+  }
+
+  _flipCanvas() {
+    this.canvas.style.transform = this.direction === -1 ? 'scaleX(-1)' : 'scaleX(1)';
+  }
+}
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+
+  // Allow hover detection over the stage (click-through by default)
+  ipcRenderer.send('set-ignore-mouse-events', true, { forward: true });
+
+  new Buddy({
+    id: 'claude',
+    name: 'Claude',
+    appKey: 'claude',
+    frames: makeClaudeFrames(),
+    color: '#F5A96B',
+    startX: 200,
+    direction: 1,
+    messages: ['Hello! 👋', 'Need help?', 'Let\'s think!', 'On it! ✨', 'Ooh, interesting!'],
+  });
+
+  new Buddy({
+    id: 'chatgpt',
+    name: 'ChatGPT',
+    appKey: 'chatgpt',
+    frames: makeChatGPTFrames(),
+    color: '#3DD6C8',
+    startX: 500,
+    direction: -1,
+    messages: ['Hey there! 🤖', 'Ready!', 'Let\'s go!', 'Click me!', 'GPT activated!'],
+  });
+});
+</script>
+</body>
+</html>
