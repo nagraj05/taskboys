@@ -125,7 +125,7 @@ function showNotInstalled(appName, downloadUrl) {
     <div class="card">
       <button class="close" onclick="closePopup()">✕</button>
       <div class="title"><span>${icon}</span>${appName} is not installed</div>
-      <div class="desc">Download the ${appName} desktop app to launch it directly from Desklings.</div>
+      <div class="desc">Download the ${appName} desktop app to launch it directly from Deskbots.</div>
       <div class="buttons">
         <button class="btn btn-primary" onclick="download()">Download ${appName}</button>
         <button class="btn btn-secondary" onclick="closePopup()">Maybe later</button>

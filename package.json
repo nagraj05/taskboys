@@ -1,5 +1,5 @@
 {
-  "name": "taskbar-buddies",
+  "name": "deskbots",
   "version": "1.0.0",
   "description": "Animated AI buddies that walk on your taskbar",
   "main": "main.js",
@@ -12,8 +12,8 @@
     "electron-builder": "^24.0.0"
   },
   "build": {
-    "appId": "com.taskbarbuddies.app",
-    "productName": "Taskbar Buddies",
+    "appId": "com.deskbots.app",
+    "productName": "Deskbots",
     "win": {
       "target": "portable",
       "icon": "assets/icon.ico"

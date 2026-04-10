@@ -1,12 +1,12 @@
 <div align="center">
 
 ```
-██████╗ ███████╗███████╗██╗  ██╗██╗     ██╗███╗   ██╗ ██████╗ ███████╗
-██╔══██╗██╔════╝██╔════╝██║ ██╔╝██║     ██║████╗  ██║██╔════╝ ██╔════╝
-██║  ██║█████╗  ███████╗█████╔╝ ██║     ██║██╔██╗ ██║██║  ███╗███████╗
-██║  ██║██╔══╝  ╚════██║██╔═██╗ ██║     ██║██║╚██╗██║██║   ██║╚════██║
-██████╔╝███████╗███████║██║  ██╗███████╗██║██║ ╚████║╚██████╔╝███████║
-╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝╚══════╝╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
+██████╗ ███████╗███████╗██╗  ██╗██████╗  ██████╗ ████████╗███████╗
+██╔══██╗██╔════╝██╔════╝██║ ██╔╝██╔══██╗██╔═══██╗╚══██╔══╝██╔════╝
+██║  ██║█████╗  ███████╗█████╔╝ ██████╔╝██║   ██║   ██║   ███████╗
+██║  ██║██╔══╝  ╚════██║██╔═██╗ ██╔══██╗██║   ██║   ██║   ╚════██║
+██████╔╝███████╗███████║██║  ██╗██████╔╝╚██████╔╝   ██║   ███████║
+╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝╚═════╝  ╚═════╝   ╚═╝   ╚══════╝
 ```
 
 **Tiny animated companions that live on your Windows taskbar.**  
@@ -21,9 +21,9 @@ Click them. They open your AI apps. They're adorable. That's it.
 
 ---
 
-## ✦ What is Desklings?
+## ✦ What is Deskbots?
 
-Desklings are little animated creatures that roam across the bottom of your screen, living just above your taskbar. Each one is a shortcut to an AI app — hover to freeze them, click to launch.
+Deskbots are little animated creatures that roam across the bottom of your screen, living just above your taskbar. Each one is a shortcut to an AI app — hover to freeze them, click to launch.
 
 No bloat. No tray icons. Just vibes.
 
@@ -54,8 +54,8 @@ No bloat. No tray icons. Just vibes.
 
 ```bash
 # 1. Clone or download this folder
-git clone https://github.com/nagraj05/desklings.git
-cd desklings
+git clone https://github.com/nagraj05/Deskbots.git
+cd Deskbots
 
 # 2. Install dependencies
 npm install
@@ -91,7 +91,7 @@ Your portable `.exe` will appear in the `dist\` folder. No installer needed — 
 ## ✦ Project Structure
 
 ```
-desklings/
+Deskbots/
 ├── main.js          ← Electron main process, window creation & app launching
 ├── index.html       ← Characters, animation, all rendering logic
 ├── package.json     ← Dependencies & build config
